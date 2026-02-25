@@ -1,0 +1,49 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_API_KEY=${OLLAMA_API_KEY:-}
+      # Запуск на оперативной памяти (CPU, без GPU)
+      - OLLAMA_NUM_GPU=0
+      # Держать модель в RAM (минуты; -1 = бесконечно)
+      - OLLAMA_KEEP_ALIVE=-1
+    # Для NVIDIA GPU раскомментируйте блок deploy ниже
+    # или используйте: docker-compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+  # Сервис для первоначальной загрузки модели (запускается один раз)
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: ollama-init
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - HF_TOKEN=${HF_TOKEN:-}
+      - MODEL_REPO=${MODEL_REPO:-AaryanK/GLM-4.7-Flash-GGUF}
+      - MODEL_QUANT=${MODEL_QUANT:-Q4_K_M}
+    depends_on:
+      ollama:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Загрузка модели hf.co/$${MODEL_REPO}:$${MODEL_QUANT}..."
+        ollama pull "hf.co/$${MODEL_REPO}:$${MODEL_QUANT}" || true
+        echo "Готово. Модель доступна как glm4.7-flash (или имя из репозитория)."
+    restart: "no"
+
+volumes:
+  ollama_data:

@@ -1,0 +1,13 @@
+# Переопределение для NVIDIA GPU (вместо RAM)
+# Запуск: docker-compose -f docker-compose.yml -f docker-compose.nvidia.yml up -d
+services:
+  ollama:
+    environment:
+      - OLLAMA_NUM_GPU=all
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
